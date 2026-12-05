@@ -1,0 +1,67 @@
+{
+  "schema_version": "1.0",
+  "document_type": "policy",
+  "theme": "academic",
+  "metadata": {
+    "title": "예약 창구 운영 방식 검토",
+    "subtitle": "가상 사례 · 예약 접근성 개선",
+    "author": "KORDOC-Typst",
+    "date": "2026-12-04",
+    "classification": "검증용"
+  },
+  "sources": [
+    {
+      "id": "S1",
+      "title": "가상 시설 예약 접수 기록",
+      "locator": "부록 1 표 2"
+    }
+  ],
+  "sections": [
+    {
+      "title": "검토 배경",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "kind": "fact",
+          "text": "가상 접수 기록에는 온라인 접수와 전화 접수가 함께 집계됨.",
+          "source_ids": [
+            "S1"
+          ]
+        },
+        {
+          "type": "table",
+          "headers": [
+            "접수 방식",
+            "확인 항목"
+          ],
+          "rows": [
+            [
+              "온라인",
+              "접수 완료 여부"
+            ],
+            [
+              "전화",
+              "상담 시간과 응답 여부"
+            ]
+          ],
+          "source_ids": [
+            "S1"
+          ]
+        }
+      ]
+    },
+    {
+      "title": "제안",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "kind": "proposal",
+          "text": "전화 접수 창구를 유지하고 월별 응답률을 확인할 것을 제안함.",
+          "source_ids": [
+            "S1"
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,4 @@
+interface:
+  display_name: "KORDOC Typst"
+  short_description: "Korean reports, budget reviews and audit documents with local Typst"
+  default_prompt: "Use $kordoc-typst to create and verify a Korean professional document."

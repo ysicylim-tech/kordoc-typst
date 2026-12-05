@@ -1,0 +1,65 @@
+{
+  "schema_version": "1.0",
+  "document_type": "briefing",
+  "theme": "professional",
+  "metadata": {
+    "title": "시설 안전점검 현황",
+    "subtitle": "가상 사례 · 내부 회의용",
+    "author": "KORDOC-Typst",
+    "date": "2026-12-04",
+    "classification": "검증용"
+  },
+  "sources": [
+    {
+      "id": "S1",
+      "title": "가상 시설별 점검 현황표",
+      "locator": "1쪽 표 1"
+    }
+  ],
+  "sections": [
+    {
+      "title": "점검 현황",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "kind": "fact",
+          "text": "가상 점검 대상 시설 네 곳 중 세 곳에서 정기 점검을 완료함.",
+          "source_ids": [
+            "S1"
+          ]
+        },
+        {
+          "type": "table",
+          "headers": [
+            "상태",
+            "시설 수"
+          ],
+          "rows": [
+            [
+              "완료",
+              "3곳"
+            ],
+            [
+              "예정",
+              "1곳"
+            ]
+          ],
+          "source_ids": [
+            "S1"
+          ]
+        }
+      ]
+    },
+    {
+      "title": "후속 일정",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "kind": "note",
+          "text": "남은 시설의 점검은 2026. 12. 10. 예정. 점검 후 결과 취합.",
+          "source_ids": []
+        }
+      ]
+    }
+  ]
+}

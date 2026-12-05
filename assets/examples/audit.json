@@ -1,0 +1,56 @@
+{
+  "schema_version": "1.0",
+  "document_type": "audit",
+  "theme": "government",
+  "metadata": {
+    "title": "수탁시설 운영비 정산 검토",
+    "subtitle": "가상 사례 · 정산 근거와 후속 확인",
+    "author": "KORDOC-Typst",
+    "date": "2026-12-04",
+    "classification": "검증용"
+  },
+  "sources": [
+    {
+      "id": "S1",
+      "title": "가상 수탁시설 정산대장",
+      "locator": "4쪽 표 2"
+    }
+  ],
+  "sections": [
+    {
+      "title": "정산 근거",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "kind": "fact",
+          "text": "정산 대상 지출 세 건 중 한 건은 증빙 자료 미첨부.",
+          "source_ids": [
+            "S1"
+          ]
+        },
+        {
+          "type": "paragraph",
+          "kind": "inference",
+          "text": "대장과 증빙 목록을 대조해 미첨부 사유를 확인할 필요가 있음.",
+          "source_ids": [
+            "S1"
+          ]
+        }
+      ]
+    },
+    {
+      "title": "확인 질의",
+      "blocks": [
+        {
+          "type": "question",
+          "premise": "가상 정산대장에 증빙 미첨부 항목 한 건이 기재됨.",
+          "question": "증빙이 첨부되지 않은 이유는 무엇입니까?",
+          "followup": "",
+          "source_ids": [
+            "S1"
+          ]
+        }
+      ]
+    }
+  ]
+}

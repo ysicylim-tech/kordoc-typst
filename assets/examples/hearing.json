@@ -1,0 +1,49 @@
+{
+  "schema_version": "1.0",
+  "document_type": "hearing",
+  "theme": "professional",
+  "metadata": {
+    "title": "공공시설 개관 일정 점검",
+    "subtitle": "가상 사례 · 질의 진행용",
+    "author": "KORDOC-Typst",
+    "date": "2026-12-04",
+    "classification": "검증용"
+  },
+  "sources": [
+    {
+      "id": "S1",
+      "title": "가상 공공시설 준비 점검표",
+      "locator": "제2장 표 1"
+    }
+  ],
+  "sections": [
+    {
+      "title": "개관 준비",
+      "blocks": [
+        {
+          "type": "question",
+          "premise": "가상 점검표에 개관 전 안전 확인 절차 두 건이 남아 있음.",
+          "question": "개관 전 안전 확인은 언제 끝납니까?",
+          "followup": "확인 결과는 언제 제출할 예정입니까?",
+          "source_ids": [
+            "S1"
+          ]
+        }
+      ]
+    },
+    {
+      "title": "운영 인력",
+      "blocks": [
+        {
+          "type": "question",
+          "premise": "가상 점검표에서 안내 인력 배치 일정은 미확정 상태임.",
+          "question": "안내 인력 배치는 언제 확정됩니까?",
+          "followup": "",
+          "source_ids": [
+            "S1"
+          ]
+        }
+      ]
+    }
+  ]
+}

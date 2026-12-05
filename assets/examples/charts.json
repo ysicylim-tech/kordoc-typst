@@ -1,0 +1,94 @@
+{
+  "schema_version": "1.0",
+  "document_type": "report",
+  "theme": "professional",
+  "metadata": {
+    "title": "운영 현황 그래프 예시",
+    "subtitle": "가상 자료 · 막대와 꺾은선",
+    "author": "KORDOC-Typst",
+    "date": "2026-12-05",
+    "classification": "검증용"
+  },
+  "sources": [
+    {
+      "id": "S1",
+      "title": "가상 부서별 운영비 집계",
+      "locator": "1쪽 표 1"
+    },
+    {
+      "id": "S2",
+      "title": "가상 월별 상담 완료 집계",
+      "locator": "2쪽 표 2"
+    }
+  ],
+  "sections": [
+    {
+      "title": "부서별 운영비",
+      "blocks": [
+        {
+          "type": "chart",
+          "chart_type": "bar",
+          "title": "전년 대비 운영비 증감",
+          "unit": "원",
+          "points": [
+            {
+              "label": "운영지원",
+              "value": 1250000
+            },
+            {
+              "label": "시설관리",
+              "value": -320000
+            },
+            {
+              "label": "지역협력",
+              "value": 0
+            },
+            {
+              "label": "안전관리",
+              "value": 720000
+            }
+          ],
+          "source_ids": [
+            "S1"
+          ]
+        }
+      ]
+    },
+    {
+      "title": "월별 상담 현황",
+      "blocks": [
+        {
+          "type": "chart",
+          "chart_type": "line",
+          "title": "월별 상담 완료 건수",
+          "unit": "건",
+          "points": [
+            {
+              "label": "1월",
+              "value": 24
+            },
+            {
+              "label": "2월",
+              "value": 32
+            },
+            {
+              "label": "3월",
+              "value": 28
+            },
+            {
+              "label": "4월",
+              "value": 41
+            },
+            {
+              "label": "5월",
+              "value": 46
+            }
+          ],
+          "source_ids": [
+            "S2"
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,125 @@
+name: Windows and Linux compatibility
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  documents:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: windows-2025
+            typst: typst-x86_64-pc-windows-msvc.zip
+            sha256: 51353994ac83218c3497052e89b2c432c53b9d4439cdc1b361e2ea4798ebfc13
+          - runner: ubuntu-24.04
+            typst: typst-x86_64-unknown-linux-musl.tar.xz
+            sha256: a6044cbad2a954deb921167e257e120ac0a16b20339ec01121194ff9d394996d
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@7f4fc3e22c37d6ff65e88745f38bd3157c663f7c # v4
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22'
+      - name: Install verification dependencies
+        shell: bash
+        run: |
+          python -m pip install PyMuPDF==1.26.7
+          npm install --global kordoc@4.25.37
+      - name: Set up the pinned Typst binary and Korean font
+        shell: python
+        env:
+          TYPST_ASSET: ${{ matrix.typst }}
+          TYPST_SHA256: ${{ matrix.sha256 }}
+        run: |
+          import hashlib
+          import os
+          from pathlib import Path
+          import shutil
+          import subprocess
+          from urllib.request import urlretrieve
+
+          root = Path(os.environ['RUNNER_TEMP']) / 'kordoc-toolchain'
+          root.mkdir()
+          filename = os.environ['TYPST_ASSET']
+          archive = root / filename
+          urlretrieve(f'https://github.com/typst/typst/releases/download/v0.14.2/{filename}', archive)
+          assert hashlib.file_digest(archive.open('rb'), 'sha256').hexdigest() == os.environ['TYPST_SHA256']
+          shutil.unpack_archive(archive, root)
+          binary = next(root.glob('*/typst.exe' if os.name == 'nt' else '*/typst'))
+          fonts = root / 'fonts'
+          fonts.mkdir()
+          checksums = {
+              'Regular': '6bcb2a0703aa137e874fc2dffa85f6c21ba9a67fa329e81b8c801663af7e992a',
+              'Bold': '26d0c6748500a0444844280b308f5b62c7ae92ac6c6ac88148e502dd211eb52a',
+          }
+          for weight, digest in checksums.items():
+              font = fonts / f'NotoSansCJKkr-{weight}.otf'
+              urlretrieve(f'https://raw.githubusercontent.com/notofonts/noto-cjk/Sans2.004/Sans/OTF/Korean/{font.name}', font)
+              assert hashlib.file_digest(font.open('rb'), 'sha256').hexdigest() == digest
+          with open(os.environ['GITHUB_ENV'], 'a', encoding='utf-8') as env:
+              print(f'TYPST_FONT_PATHS={fonts}', file=env)
+          with open(os.environ['GITHUB_PATH'], 'a', encoding='utf-8') as path:
+              print(binary.parent, file=path)
+              if os.name == 'nt':
+                  npm = shutil.which('npm.cmd')
+                  assert npm is not None
+                  print(subprocess.check_output([npm, 'prefix', '-g'], encoding='utf-8').strip(), file=path)
+      - name: Test from the release ZIP
+        shell: bash
+        run: |
+          mkdir verification
+          git archive --format=zip --prefix=kordoc-typst/ -o verification/kordoc-typst-v1.0.zip HEAD \
+            README.md CHANGELOG.md SKILL.md agents assets references scripts tests
+          python -m zipfile -e verification/kordoc-typst-v1.0.zip verification/package
+          cd verification/package/kordoc-typst
+          python scripts/kordoc.py doctor | tee ../../doctor.json
+          python -c 'import json; d=json.load(open("../../doctor.json")); assert all(d[k] for k in ("typst","node","kordoc","korean_font","pdf_quality")), d'
+          python -m unittest discover -s tests -v 2>&1 | tee ../../tests.log
+          if grep -E 'skipped=| \.\.\. skipped ' ../../tests.log; then exit 1; fi
+          python scripts/kordoc.py batch assets/examples/report.json assets/examples/budget.json assets/examples/charts.json \
+            --out "../../한글 자료 & 표" --hwpx --strict-pdf
+          out="../../한글 자료 & 표"
+          for n in 001 002 003; do
+            python scripts/kordoc.py preview "$out/$n/report.pdf" --out "$out/$n/preview"
+            python scripts/kordoc.py extract "$out/$n/report.hwpx" --out "$out/$n/extracted.md"
+          done
+          mv "$out" ../../documents
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          from zipfile import ZipFile
+
+          root = Path('../../documents')
+          for n, raw_exit, expected in [('001', 0, '한국어 조판 검증'), ('002', 1, '250,000'), ('003', 0, '−320,000')]:
+              doc = root / n
+              qa = json.loads((doc / 'qa.json').read_text(encoding='utf-8'))
+              assert qa['pdf_quality']['status'] == 'PASS', qa
+              assert qa['hwpx_upstream_gate']['exit_code'] == raw_exit, qa
+              assert len(qa.get('hwpx_question_exceptions', [])) == (2 if raw_exit else 0), qa
+              with ZipFile(doc / 'report.hwpx') as hwpx:
+                  assert hwpx.testzip() is None
+              extracted = (doc / 'extracted.md').read_text(encoding='utf-8')
+              assert expected.replace('−', '-') in extracted.replace('−', '-'), extracted
+              assert '[S1]' in extracted.replace(r'\[', '[').replace(r'\]', ']'), extracted
+          PY
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: kordoc-typst-${{ matrix.runner }}
+          path: |
+            verification/kordoc-typst-v1.0.zip
+            verification/doctor.json
+            verification/tests.log
+            verification/documents
