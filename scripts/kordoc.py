@@ -6,7 +6,7 @@ from decimal import Decimal, ROUND_HALF_UP
 from pathlib import Path
 from pdf_qa import backend as pdf_backend, check_pdf
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = '1.0.0'
+VERSION = '1.0.1'
 TYPES = {'report','budget','audit','hearing','policy','briefing','ebook'}
 THEMES = {'government','professional','academic','editorial'}
 FONT = 'Noto Sans CJK KR'

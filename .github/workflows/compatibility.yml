@@ -1,4 +1,4 @@
-name: Windows and Linux compatibility
+name: Platform compatibility
 
 on:
   push:
@@ -80,9 +80,9 @@ jobs:
         shell: bash
         run: |
           mkdir verification
-          git archive --format=zip --prefix=kordoc-typst/ -o verification/kordoc-typst-v1.0.zip HEAD \
+          git archive --format=zip --prefix=kordoc-typst/ -o verification/kordoc-typst-v1.0.1.zip HEAD \
             README.md CHANGELOG.md LICENSE SKILL.md agents assets references scripts tests
-          python -m zipfile -e verification/kordoc-typst-v1.0.zip verification/package
+          python -m zipfile -e verification/kordoc-typst-v1.0.1.zip verification/package
           cd verification/package/kordoc-typst
           test -s LICENSE
           python scripts/kordoc.py doctor | tee ../../doctor.json
@@ -120,7 +120,62 @@ jobs:
         with:
           name: kordoc-typst-${{ matrix.runner }}
           path: |
-            verification/kordoc-typst-v1.0.zip
+            verification/kordoc-typst-v1.0.1.zip
             verification/doctor.json
             verification/tests.log
+            verification/documents
+
+  macos-install:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-15, macos-15-intel]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Install the release ZIP and generate documents in another project
+        shell: bash
+        run: |
+          mkdir verification
+          git -c core.autocrlf=false archive --format=zip --prefix=kordoc-typst/ \
+            -o verification/kordoc-typst-v1.0.1.zip HEAD \
+            README.md CHANGELOG.md LICENSE SKILL.md agents assets references scripts tests
+          unzip -q verification/kordoc-typst-v1.0.1.zip -d "$RUNNER_TEMP/package"
+          export HOME="$RUNNER_TEMP/KORDOC test home"
+          mkdir -p "$HOME" "$RUNNER_TEMP/한국어 프로젝트"
+          "$RUNNER_TEMP/package/kordoc-typst/scripts/install-macos.sh" | tee verification/install.log
+          result="$PWD/verification"
+          skill="$HOME/.agents/skills/kordoc-typst"
+          test -s "$skill/LICENSE"
+          test ! -e "$result/../.agents/skills/kordoc-typst"
+          cd "$RUNNER_TEMP/한국어 프로젝트"
+          cp "$skill/assets/examples/report.json" document.json
+          launcher="$skill/scripts/run-local"
+          env -u TYPST_FONT_PATHS -u PYTHONPATH PATH=/usr/bin:/bin "$launcher" --version
+          env -u TYPST_FONT_PATHS -u PYTHONPATH PATH=/usr/bin:/bin "$launcher" build document.json --out build --hwpx --strict-pdf
+          env -u TYPST_FONT_PATHS -u PYTHONPATH PATH=/usr/bin:/bin "$launcher" preview build/report.pdf --out build/preview
+          env -u TYPST_FONT_PATHS -u PYTHONPATH PATH=/usr/bin:/bin "$launcher" extract build/report.hwpx --out build/extracted.md
+          unzip -tq build/report.hwpx
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          output = Path("build")
+          qa = json.loads((output / "qa.json").read_text(encoding="utf-8"))
+          assert qa["pdf_text_check"] == qa["pdf_quality"]["status"] == "PASS", qa
+          assert qa["hwpx_upstream_gate"]["exit_code"] == 0, qa
+          assert "한국어 조판 검증" in (output / "extracted.md").read_text(encoding="utf-8")
+          assert list((output / "preview").glob("page-*.png"))
+          PY
+          mv build "$result/documents"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: kordoc-typst-${{ matrix.runner }}
+          path: |
+            verification/kordoc-typst-v1.0.1.zip
+            verification/install.log
             verification/documents

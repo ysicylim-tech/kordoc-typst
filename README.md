@@ -1,22 +1,33 @@
-# KORDOC-Typst v1.0
+# KORDOC-Typst v1.0.1
 Independent Codex skill integrating the documented KORDOC CLI with an independent JSON-to-Typst renderer. Not affiliated with upstream KORDOC. See references/integration.md for upstream links.
 
 ## Setup
 
-Use Python 3.10 or later, Typst and Noto Sans CJK KR for PDF output. Strict PDF checks require PyMuPDF in the Python environment used to run the CLI. Preview uses Poppler or PyMuPDF. HWPX export and extraction require a separately installed KORDOC CLI and its compatible Node.js runtime. Dependencies and fonts are installed separately.
+### macOS
 
-Verify the SHA-256 digest against the release checksum before unzipping `kordoc-typst-v1.0.zip` into a temporary directory. Run the checks below against that extracted copy. After review, place the `kordoc-typst` directory under `.agents/skills/` in one project or under `~/.agents/skills/` for user-wide discovery. Back up any previous copy outside Codex's skill search paths before replacing it. Invoke `$kordoc-typst` from the intended workspace. [Codex skill discovery](https://learn.chatgpt.com/docs/build-skills)
+Install [Homebrew](https://brew.sh/) on Apple Silicon or Intel. Download the ZIP and `SHA256SUMS.txt` from the [latest release](https://github.com/ysicylim-tech/kordoc-typst/releases/latest) into the same directory, then run:
+
+```sh
+shasum -a 256 -c SHA256SUMS.txt
+unzip kordoc-typst-v1.0.1.zip
+./kordoc-typst/scripts/install-macos.sh
+```
+
+The installer puts the skill in `~/.agents/skills/` and prepares a per-user runtime with Typst, Noto Sans CJK KR, KORDOC, and PyMuPDF. It uses Homebrew for missing Python, Node.js, or Poppler. Homebrew can also install or update their dependencies. Setup needs network access. Once setup finishes, invoke `$kordoc-typst` from any Codex project and ask for PDF and HWPX. The skill launcher connects the tools and fonts automatically.
+
+For an update, run the installer from the newly extracted ZIP with `--replace`. It backs up the previous skill outside the discovery paths before replacement.
+
+### Linux and Windows
+
+Install Python 3.10 or later, Typst and Noto Sans CJK KR. For HWPX, install Node.js and KORDOC. For strict PDF validation, install PyMuPDF. Install Poppler for `pdftotext` title validation and page previews. Verify the ZIP with the release checksum and extract `kordoc-typst` into a project's `.agents/skills/` or into `~/.agents/skills/` for user-wide discovery. [Codex skill discovery](https://learn.chatgpt.com/docs/build-skills)
 
 ```sh
 S="./kordoc-typst"
-python3 "$S/scripts/kordoc.py" --version
-python3 "$S/scripts/kordoc.py" doctor
-python3 "$S/scripts/kordoc.py" validate "$S/assets/examples/budget.json"
-python3 "$S/scripts/kordoc.py" build "$S/assets/examples/budget.json" --out ./kordoc-test
-python3 "$S/scripts/kordoc.py" preview ./kordoc-test/report.pdf --out ./kordoc-test/preview
+"$S/scripts/run-local" doctor
+"$S/scripts/run-local" build "$S/assets/examples/report.json" --out ./kordoc-test --hwpx --strict-pdf
 ```
 
-On Windows PowerShell, use `py -3` or `python` instead of `python3`. Place `typst.exe`, Node.js, and the npm-installed KORDOC command on `PATH`. If the font is not installed system-wide, point `TYPST_FONT_PATHS` at the directory containing the Korean font files.
+In Windows PowerShell, use `py -3` or `python` to invoke the Python CLI. Place `typst.exe`, Node.js, and the npm-installed KORDOC command on `PATH`. If the font is not installed system-wide, point `TYPST_FONT_PATHS` at the directory containing the Korean font files.
 
 ```powershell
 $env:TYPST_FONT_PATHS = 'C:\fonts\noto-cjk-kr'
@@ -28,7 +39,7 @@ py -3 .\kordoc-typst\scripts\kordoc.py build .\kordoc-typst\assets\examples\budg
 
 Use `--hwpx` on build to additionally request KORDOC output and lint. Check `hwpx_upstream_gate` in `qa.json` for the raw exit code and `hwpx_question_exceptions` for any verified exceptions. Use `--prepare-only` to generate the source bundle without compiling a PDF. Use a new output directory. Inspect all pages and reconcile sources manually. `extract input.hwpx --out output.md` uses the installed upstream CLI.
 
-For automated PDF checks, run the script with a Python environment that has PyMuPDF and verify `pdf_quality: true` in `doctor`. Read [PDF quality checks](references/pdf-quality.md) for strict builds, standalone checks, findings and preview requirements.
+For automated PDF checks, verify `pdf_quality: true` and `pdftotext: true` in `doctor`. With Poppler available, the build records UTF-8 title extraction as `pdf_text_check` in `qa.json`, alongside the strict PDF result. Read [PDF quality checks](references/pdf-quality.md) for strict builds, standalone checks, findings and preview requirements.
 
 [Charts and batch builds](references/charts-and-batch.md) describes the sourced bar and line graphs in `assets/examples/charts.json` and running `batch` with multiple JSON paths.
 
@@ -52,7 +63,7 @@ The v1.0 macOS release check used Python 3.11, Typst 0.14.2, Noto Sans CJK KR an
 
 Run `python3 -m unittest discover -s tests -v` in the skill directory. The report-gate integration tests run when `kordoc` is on `PATH`. Verify content and layout in the recipient’s viewer before delivery.
 
-The [compatibility workflow](https://github.com/ysicylim-tech/kordoc-typst/actions/workflows/compatibility.yml) tests the release ZIP on Windows Server 2025 and Ubuntu 24.04, generates PDF and HWPX, and uploads verification artifacts.
+The [compatibility workflow](https://github.com/ysicylim-tech/kordoc-typst/actions/workflows/compatibility.yml) tests release ZIPs on macOS (Apple Silicon and Intel), Windows Server 2025, and Ubuntu 24.04, generates PDF and HWPX, and uploads verification artifacts.
 
 ## License
 
