@@ -8,7 +8,7 @@ if [ -L "$runtime" ] || [ -d "$runtime" ]; then
         printf '%s\n' 'KORDOC-Typst runtime is missing. Rerun install-macos.sh --replace from the release ZIP.' >&2
         exit 1
     fi
-    export PATH="$runtime/bin:$runtime/npm/node_modules/.bin:${PATH:-/usr/bin:/bin}"
+    export PATH="$runtime/bin:$runtime/npm/node_modules/.bin:/usr/bin:/bin"
     export TYPST_FONT_PATHS="$runtime/fonts"
     exec "$runtime/venv/bin/python3" -E -s -B "$script_dir/kordoc.py" "$@"
 fi

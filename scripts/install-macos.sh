@@ -81,12 +81,6 @@ if [ -z "$node" ] || [ ! -x "${node%/*}/npm" ] || ! "$node" -e 'process.exit(Num
     node="$("$brew" --prefix node@22)/bin/node"
 fi
 npm="${node%/*}/npm"
-if [ ! -x "$brew_prefix/bin/pdftotext" ] || [ ! -x "$brew_prefix/bin/pdftoppm" ]; then
-    "$brew" install poppler
-fi
-for utility in pdftotext pdftoppm; do
-    ln -s "$brew_prefix/bin/$utility" "$runtime/bin/$utility"
-done
 ln -s "$node" "$runtime/bin/node"
 
 download_checked() {
@@ -96,14 +90,25 @@ download_checked() {
 }
 
 case "$(uname -m)" in
-    arm64) target=aarch64-apple-darwin; digest=470aa49a2298d20b65c119a10e4ff8808550453e0cb4d85625b89caf0cedf048 ;;
-    x86_64) target=x86_64-apple-darwin; digest=4e91d8e1e33ab164f949c5762e01ee3faa585c8615a2a6bd5e3677fa8506b249 ;;
+    arm64) xpdf_bin=binARM; target=aarch64-apple-darwin; digest=470aa49a2298d20b65c119a10e4ff8808550453e0cb4d85625b89caf0cedf048 ;;
+    x86_64) xpdf_bin=bin64; target=x86_64-apple-darwin; digest=4e91d8e1e33ab164f949c5762e01ee3faa585c8615a2a6bd5e3677fa8506b249 ;;
     *) printf '%s\n' 'Unsupported Mac architecture.' >&2; exit 1 ;;
 esac
 download_checked "https://github.com/typst/typst/releases/download/v0.14.2/typst-$target.tar.xz" "$runtime/typst.tar.xz" "$digest"
 /usr/bin/tar -xOf "$runtime/typst.tar.xz" "typst-$target/typst" > "$runtime/bin/typst"
 chmod 700 "$runtime/bin/typst"
 rm "$runtime/typst.tar.xz"
+
+if [ -x "$brew_prefix/bin/pdftotext" ] && [ -x "$brew_prefix/bin/pdftoppm" ]; then
+    ln -s "$brew_prefix/bin/pdftotext" "$runtime/bin/pdftotext"
+    ln -s "$brew_prefix/bin/pdftoppm" "$runtime/bin/pdftoppm"
+else
+    archive="$runtime/xpdf-tools.tar.gz"
+    download_checked https://dl.xpdfreader.com/xpdf-tools-mac-4.06.tar.gz "$archive" c0a2992348c0407356cec39f2f4b2e73705fb77edc852a4e9196e222712451a8
+    /usr/bin/tar -xOf "$archive" "xpdf-tools-mac-4.06/$xpdf_bin/pdftotext" > "$runtime/bin/pdftotext"
+    chmod 700 "$runtime/bin/pdftotext"
+    rm "$archive"
+fi
 
 font_base=https://raw.githubusercontent.com/notofonts/noto-cjk/Sans2.004/Sans/OTF/Korean
 download_checked "$font_base/NotoSansCJKkr-Regular.otf" "$runtime/fonts/NotoSansCJKkr-Regular.otf" 6bcb2a0703aa137e874fc2dffa85f6c21ba9a67fa329e81b8c801663af7e992a
@@ -123,7 +128,7 @@ printf '%s\n' "$doctor"
 printf '%s\n' "$doctor" | "$runtime/venv/bin/python3" -c '
 import json, sys
 data = json.load(sys.stdin)
-required = ("typst", "kordoc", "node", "korean_font", "pdf_quality", "pdftotext", "pdftoppm")
+required = ("typst", "kordoc", "node", "korean_font", "pdf_quality", "pdftotext")
 missing = [key for key in required if not data.get(key)]
 if missing:
     raise SystemExit("Unavailable after setup: " + ", ".join(missing))

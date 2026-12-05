@@ -13,7 +13,7 @@ unzip kordoc-typst-v1.0.1.zip
 ./kordoc-typst/scripts/install-macos.sh
 ```
 
-The installer puts the skill in `~/.agents/skills/` and prepares a per-user runtime with Typst, Noto Sans CJK KR, KORDOC, and PyMuPDF. It uses Homebrew for missing Python, Node.js, or Poppler. Homebrew can also install or update their dependencies. Setup needs network access. Once setup finishes, invoke `$kordoc-typst` from any Codex project and ask for PDF and HWPX. The skill launcher connects the tools and fonts automatically.
+The installer puts the skill in `~/.agents/skills/` and prepares a per-user runtime with Typst, Noto Sans CJK KR, KORDOC, and PyMuPDF. It uses Homebrew for missing Python or Node.js. It reuses Homebrew Poppler when present. Otherwise it downloads the official Xpdf `pdftotext` for the text check and uses PyMuPDF for previews. Homebrew can also install or update their dependencies. Setup needs network access. Once setup finishes, invoke `$kordoc-typst` from any Codex project and ask for PDF and HWPX. The skill launcher connects the tools and fonts automatically.
 
 For an update, run the installer from the newly extracted ZIP with `--replace`. It backs up the previous skill outside the discovery paths before replacement.
 
@@ -39,7 +39,7 @@ py -3 .\kordoc-typst\scripts\kordoc.py build .\kordoc-typst\assets\examples\budg
 
 Use `--hwpx` on build to additionally request KORDOC output and lint. Check `hwpx_upstream_gate` in `qa.json` for the raw exit code and `hwpx_question_exceptions` for any verified exceptions. Use `--prepare-only` to generate the source bundle without compiling a PDF. Use a new output directory. Inspect all pages and reconcile sources manually. `extract input.hwpx --out output.md` uses the installed upstream CLI.
 
-For automated PDF checks, verify `pdf_quality: true` and `pdftotext: true` in `doctor`. With Poppler available, the build records UTF-8 title extraction as `pdf_text_check` in `qa.json`, alongside the strict PDF result. Read [PDF quality checks](references/pdf-quality.md) for strict builds, standalone checks, findings and preview requirements.
+For automated PDF checks, verify `pdf_quality: true` and `pdftotext: true` in `doctor`. With `pdftotext` available, the build records UTF-8 title extraction as `pdf_text_check` in `qa.json`, alongside the strict PDF result. Read [PDF quality checks](references/pdf-quality.md) for strict builds, standalone checks, findings and preview requirements.
 
 [Charts and batch builds](references/charts-and-batch.md) describes the sourced bar and line graphs in `assets/examples/charts.json` and running `batch` with multiple JSON paths.
 

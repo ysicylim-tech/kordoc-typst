@@ -1,7 +1,7 @@
 # v1.0.1
 
 - Added a macOS installer that configures the user-scoped Codex skill and discovers its runtime automatically from any project.
-- Included Poppler in macOS setup so PDF builds run the UTF-8 title extraction check.
+- Connected existing Poppler or installed Xpdf `pdftotext` for the UTF-8 title extraction check on macOS.
 - Added installation and document generation checks on Apple Silicon and Intel macOS.
 
 # v1.0
