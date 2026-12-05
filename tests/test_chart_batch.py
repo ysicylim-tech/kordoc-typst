@@ -6,7 +6,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from test_core import ROOT, k
-from pdf_qa import table_checks
+from pdf_qa import ExpectedTable, table_checks
 
 
 class ChartAndBatch(unittest.TestCase):
@@ -65,8 +65,8 @@ class ChartAndBatch(unittest.TestCase):
 
         tables = [table(40, "B", "둘"), table(10, "A", "하나")]
         page = SimpleNamespace(number=0, find_tables=lambda: SimpleNamespace(tables=tables))
-        expected = [("A", ("A",), [("하나",)], "출처[S1]"),
-                    ("B", ("B",), [("둘",)], "출처[S2]")]
+        expected = [ExpectedTable("A", ("A",), [("하나",)], "출처[S1]"),
+                    ExpectedTable("B", ("B",), [("둘",)], "출처[S2]")]
         findings = []
         table_checks([page], expected, findings)
         self.assertEqual(findings, [])

@@ -2,6 +2,7 @@
 import re
 import unicodedata
 from collections import Counter
+from typing import NamedTuple
 
 HANGUL = re.compile(r"[\u1100-\u11ff\u3130-\u318f\uac00-\ud7a3]")
 TOLERANCE = 1  # pt, to allow rounding in extracted bounds
@@ -29,6 +30,24 @@ def citation(ids):
     return "[" + ", ".join(ids) + "]"
 
 
+class ExpectedTable(NamedTuple):
+    path: str
+    headers: tuple[str, ...]
+    rows: list[tuple[str, ...]]
+    footer: str
+    following_questions: tuple[str, ...] = ()
+
+
+def _question_pdf_text(block):
+    marker = citation(block["source_ids"]) if block["source_ids"] else ""
+    premise = block["premise"].strip()
+    question = "질문: " + block["question"]
+    body = premise + marker + question if premise else question + marker
+    if block["followup"].strip():
+        body += "후속 질문: " + block["followup"]
+    return compact(body)
+
+
 def document_checks(document, text, findings):
     expected = [(f"metadata.{key}", value) for key, value in document["metadata"].items()
                 if key in {"title", "subtitle", "author", "classification"}]
@@ -39,7 +58,8 @@ def document_checks(document, text, findings):
     for si, section in enumerate(document["sections"], 1):
         section_path = f"sections[{si}]"
         expected.append((section_path + ".title", section["title"]))
-        for bi, block in enumerate(section["blocks"], 1):
+        blocks = section["blocks"]
+        for bi, block in enumerate(blocks, 1):
             path = f"{section_path}.blocks[{bi}]"
             ids = block["source_ids"]
             if ids:
@@ -55,7 +75,14 @@ def document_checks(document, text, findings):
                 headers = tuple(map(compact, block["headers"]))
                 rows = [tuple(map(compact, row)) for row in block["rows"]]
                 footer = compact("출처 " + citation(ids))
-                tables.append((path, headers, rows, footer))
+                following_questions = []
+                suffix = ""
+                for index in range(bi, len(blocks)):
+                    if blocks[index]["type"] != "question":
+                        break
+                    suffix += _question_pdf_text(blocks[index])
+                    following_questions.append(suffix)
+                tables.append(ExpectedTable(path, headers, rows, footer, tuple(following_questions)))
 
     for si, source in enumerate(document["sources"], 1):
         marker = citation([source["id"]])
@@ -74,33 +101,55 @@ def document_checks(document, text, findings):
     return tables
 
 
+def _table_data(raw_rows, footer_row, following_questions):
+    rows = [tuple(map(compact, row)) for row in raw_rows]
+    if rows[-1:] == [footer_row]:
+        return rows[:-1]
+
+    # PyMuPDF can include a question's left rule in the grid and merge the
+    # entire question into one or more spanning rows below the real footer.
+    if following_questions:
+        for index in range(len(rows) - 2, -1, -1):
+            if rows[index] != footer_row:
+                continue
+            tail = raw_rows[index + 1:]
+            if all(len(row) == len(footer_row) and row[0]
+                   and all(cell is None for cell in row[1:]) for row in tail):
+                text = "".join(compact(row[0]) for row in tail)
+                if text in following_questions:
+                    return rows[:index]
+            break
+    return rows
+
+
 def table_checks(pdf, expected, findings):
     if not expected:
         return
     # Only table grids with the declared headers are eligible for comparison.
-    signatures = {headers for _, headers, _, _ in expected}
+    signatures = {table.headers for table in expected}
     fragments = []
     for page in pdf:
         # The detector may return a lower table before an upper table on the same page.
         for table in sorted(page.find_tables().tables, key=lambda item: (item.bbox[1], item.bbox[0])):
-            rows = [tuple(map(compact, row)) for row in table.extract()]
-            if rows and rows[0] in signatures:
-                fragments.append((page.number + 1, rows[0], rows[1:]))
+            rows = table.extract()
+            header = tuple(map(compact, rows[0])) if rows else ()
+            if header in signatures:
+                fragments.append((page.number + 1, header, rows[1:]))
 
     cursor = 0
-    for path, headers, rows, footer in expected:
+    for path, headers, rows, footer, following_questions in expected:
+        footer_row = (footer, *("" for _ in headers[1:]))
         row_index = 0
         pending = None
         last_page = None
         matched = False
         while cursor < len(fragments):
-            page, header, data = fragments[cursor]
+            page, header, raw_rows = fragments[cursor]
             if header != headers or (last_page is not None and page != last_page + 1):
                 break
             cursor += 1
             last_page = page
-            if data and data[-1] == (footer, *("" for _ in headers[1:])):
-                data = data[:-1]
+            data = _table_data(raw_rows, footer_row, following_questions)
 
             for i, row in enumerate(data):
                 if pending is not None:

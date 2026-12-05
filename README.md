@@ -1,4 +1,4 @@
-# KORDOC-Typst v1.0.1
+# KORDOC-Typst v1.0.2
 Independent Codex skill integrating the documented KORDOC CLI with an independent JSON-to-Typst renderer. Not affiliated with upstream KORDOC. See references/integration.md for upstream links.
 
 ## Setup
@@ -9,7 +9,7 @@ Install [Homebrew](https://brew.sh/) on Apple Silicon or Intel. Download the ZIP
 
 ```sh
 shasum -a 256 -c SHA256SUMS.txt
-unzip kordoc-typst-v1.0.1.zip
+unzip kordoc-typst-v1.0.2.zip
 ./kordoc-typst/scripts/install-macos.sh
 ```
 

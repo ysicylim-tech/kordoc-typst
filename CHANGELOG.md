@@ -1,3 +1,8 @@
+# v1.0.2
+
+- Corrected strict PDF validation when the table detector includes a following question below a chart’s source footer.
+- Added regression checks for changed values, missing rows, and extra rows in rendered PDF tables.
+
 # v1.0.1
 
 - Added a macOS installer that configures the user-scoped Codex skill and discovers its runtime automatically from any project.

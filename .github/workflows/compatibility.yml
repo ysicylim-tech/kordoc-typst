@@ -80,9 +80,9 @@ jobs:
         shell: bash
         run: |
           mkdir verification
-          git archive --format=zip --prefix=kordoc-typst/ -o verification/kordoc-typst-v1.0.1.zip HEAD \
+          git archive --format=zip --prefix=kordoc-typst/ -o verification/kordoc-typst-v1.0.2.zip HEAD \
             README.md CHANGELOG.md LICENSE SKILL.md agents assets references scripts tests
-          python -m zipfile -e verification/kordoc-typst-v1.0.1.zip verification/package
+          python -m zipfile -e verification/kordoc-typst-v1.0.2.zip verification/package
           cd verification/package/kordoc-typst
           test -s LICENSE
           python scripts/kordoc.py doctor | tee ../../doctor.json
@@ -120,7 +120,7 @@ jobs:
         with:
           name: kordoc-typst-${{ matrix.runner }}
           path: |
-            verification/kordoc-typst-v1.0.1.zip
+            verification/kordoc-typst-v1.0.2.zip
             verification/doctor.json
             verification/tests.log
             verification/documents
@@ -141,9 +141,9 @@ jobs:
         run: |
           mkdir verification
           git -c core.autocrlf=false archive --format=zip --prefix=kordoc-typst/ \
-            -o verification/kordoc-typst-v1.0.1.zip HEAD \
+            -o verification/kordoc-typst-v1.0.2.zip HEAD \
             README.md CHANGELOG.md LICENSE SKILL.md agents assets references scripts tests
-          unzip -q verification/kordoc-typst-v1.0.1.zip -d "$RUNNER_TEMP/package"
+          unzip -q verification/kordoc-typst-v1.0.2.zip -d "$RUNNER_TEMP/package"
           export HOME="$RUNNER_TEMP/KORDOC test home"
           mkdir -p "$HOME" "$RUNNER_TEMP/한국어 프로젝트"
           "$RUNNER_TEMP/package/kordoc-typst/scripts/install-macos.sh" | tee verification/install.log
@@ -176,6 +176,6 @@ jobs:
         with:
           name: kordoc-typst-${{ matrix.runner }}
           path: |
-            verification/kordoc-typst-v1.0.1.zip
+            verification/kordoc-typst-v1.0.2.zip
             verification/install.log
             verification/documents
