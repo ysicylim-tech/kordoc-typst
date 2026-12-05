@@ -262,7 +262,7 @@ def build(src,out,prepare=False,hwpx=False,strict_pdf=False):
                 qa['pdf_quality']['status'] = 'REVIEW'
                 qa['pdf_quality']['findings'].append({'code': 'TYPST_DIAGNOSTICS'})
             if shutil.which('pdftotext'):
-                text=run(['pdftotext',out/'report.pdf','-']).stdout
+                text=run(['pdftotext','-enc','UTF-8',out/'report.pdf','-']).stdout
                 qa['pdf_text_check']='PASS' if re.sub(r'\s+','',d['metadata']['title']) in re.sub(r'\s+','',text) and '\ufffd' not in text else 'REVIEW'
             else: qa['pdf_text_check']='SKIPPED'
         if hwpx:
