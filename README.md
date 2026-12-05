@@ -53,3 +53,7 @@ The v1.0 macOS release check used Python 3.11, Typst 0.14.2, Noto Sans CJK KR an
 Run `python3 -m unittest discover -s tests -v` in the skill directory. The report-gate integration tests run when `kordoc` is on `PATH`. Verify content and layout in the recipient’s viewer before delivery.
 
 The [compatibility workflow](https://github.com/ysicylim-tech/kordoc-typst/actions/workflows/compatibility.yml) tests the release ZIP on Windows Server 2025 and Ubuntu 24.04, generates PDF and HWPX, and uploads verification artifacts.
+
+## License
+
+KORDOC-Typst is available under the [MIT License](LICENSE).
