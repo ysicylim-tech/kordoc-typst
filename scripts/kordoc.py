@@ -163,7 +163,8 @@ def markdown(d, question_lines=None):
         lines += ['## 근거 자료','']+[mdtext(f"[{s['id']}] {s['title']}, {s['locator']}") for s in d['sources']]
     return '\n'.join(lines)+'\n'
 def run(args, timeout=180, check=True):
-    exe = shutil.which(args[0])
+    exe = shutil.which('kordoc.cmd') if sys.platform == 'win32' and args[0] == 'kordoc' else None
+    exe = exe or shutil.which(args[0])
     require(exe is not None, f'missing executable: {args[0]}')
     command = [exe]
     if sys.platform == 'win32' and args[0] == 'kordoc' and Path(exe).suffix.lower() in {'.cmd', '.bat'}:

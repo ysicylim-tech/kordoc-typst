@@ -4,12 +4,63 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Published release tag to retest (leave blank to test the current checkout)
+        type: string
+  release:
+    types: [published]
 
 permissions:
   contents: read
 
 jobs:
+  package:
+    runs-on: ubuntu-24.04
+    outputs:
+      archive: ${{ steps.zip.outputs.archive }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Prepare one release ZIP or download the published asset
+        id: zip
+        shell: bash
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name || inputs.release_tag }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir release-package
+          if [ -n "$RELEASE_TAG" ]; then
+            [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+            archive="kordoc-typst-$RELEASE_TAG.zip"
+            gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --dir release-package \
+              --pattern "$archive" --pattern SHA256SUMS.txt
+          else
+            banner=$(python3 scripts/kordoc.py --version)
+            version=${banner##* }
+            [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+            archive="kordoc-typst-v$version.zip"
+            git -c core.autocrlf=false archive --format=zip --prefix=kordoc-typst/ \
+              -o "release-package/$archive" HEAD \
+              README.md CHANGELOG.md LICENSE SKILL.md agents assets references scripts tests
+            (cd release-package && sha256sum "$archive" > SHA256SUMS.txt)
+          fi
+          (
+            cd release-package
+            expected=$(awk -v name="$archive" '$2 == name || $2 == "*" name {print $1}' SHA256SUMS.txt)
+            [[ "$expected" =~ ^[A-Fa-f0-9]{64}$ ]]
+            printf '%s  %s\n' "$expected" "$archive" | sha256sum -c --strict -
+          )
+          printf 'archive=%s\n' "$archive" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: kordoc-typst-package-under-test
+          path: release-package/
+          if-no-files-found: error
+
   documents:
+    needs: package
     strategy:
       fail-fast: false
       matrix:
@@ -23,9 +74,10 @@ jobs:
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 12
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
-          persist-credentials: false
+          name: kordoc-typst-package-under-test
+          path: release-package
       - uses: actions/setup-python@7f4fc3e22c37d6ff65e88745f38bd3157c663f7c # v4
         with:
           python-version: '3.11'
@@ -78,11 +130,11 @@ jobs:
                   print(subprocess.check_output([npm, 'prefix', '-g'], encoding='utf-8').strip(), file=path)
       - name: Test from the release ZIP
         shell: bash
+        env:
+          ARCHIVE: ${{ needs.package.outputs.archive }}
         run: |
           mkdir verification
-          git archive --format=zip --prefix=kordoc-typst/ -o verification/kordoc-typst-v1.0.2.zip HEAD \
-            README.md CHANGELOG.md LICENSE SKILL.md agents assets references scripts tests
-          python -m zipfile -e verification/kordoc-typst-v1.0.2.zip verification/package
+          python -m zipfile -e "release-package/$ARCHIVE" verification/package
           cd verification/package/kordoc-typst
           test -s LICENSE
           python scripts/kordoc.py doctor | tee ../../doctor.json
@@ -120,12 +172,12 @@ jobs:
         with:
           name: kordoc-typst-${{ matrix.runner }}
           path: |
-            verification/kordoc-typst-v1.0.2.zip
             verification/doctor.json
             verification/tests.log
             verification/documents
 
   macos-install:
+    needs: package
     strategy:
       fail-fast: false
       matrix:
@@ -133,17 +185,17 @@ jobs:
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
-          persist-credentials: false
+          name: kordoc-typst-package-under-test
+          path: release-package
       - name: Install the release ZIP and generate documents in another project
         shell: bash
+        env:
+          ARCHIVE: ${{ needs.package.outputs.archive }}
         run: |
           mkdir verification
-          git -c core.autocrlf=false archive --format=zip --prefix=kordoc-typst/ \
-            -o verification/kordoc-typst-v1.0.2.zip HEAD \
-            README.md CHANGELOG.md LICENSE SKILL.md agents assets references scripts tests
-          unzip -q verification/kordoc-typst-v1.0.2.zip -d "$RUNNER_TEMP/package"
+          unzip -q "release-package/$ARCHIVE" -d "$RUNNER_TEMP/package"
           export HOME="$RUNNER_TEMP/KORDOC test home"
           mkdir -p "$HOME" "$RUNNER_TEMP/한국어 프로젝트"
           "$RUNNER_TEMP/package/kordoc-typst/scripts/install-macos.sh" | tee verification/install.log
@@ -151,24 +203,36 @@ jobs:
           skill="$HOME/.agents/skills/kordoc-typst"
           test -s "$skill/LICENSE"
           test ! -e "$result/../.agents/skills/kordoc-typst"
+          runtime="$skill/scripts/runtime"
+          (
+            cd "$skill"
+            TYPST_FONT_PATHS="$runtime/fonts" PATH="$runtime/bin:$runtime/npm/node_modules/.bin:/usr/bin:/bin" \
+              "$runtime/venv/bin/python3" -m unittest discover -s tests -v
+          ) 2>&1 | tee verification/tests.log
+          if grep -E 'skipped=| \.\.\. skipped ' verification/tests.log; then exit 1; fi
           cd "$RUNNER_TEMP/한국어 프로젝트"
-          cp "$skill/assets/examples/report.json" document.json
           launcher="$skill/scripts/run-local"
           env -u TYPST_FONT_PATHS -u PYTHONPATH PATH=/usr/bin:/bin "$launcher" --version
-          env -u TYPST_FONT_PATHS -u PYTHONPATH PATH=/usr/bin:/bin "$launcher" build document.json --out build --hwpx --strict-pdf
-          env -u TYPST_FONT_PATHS -u PYTHONPATH PATH=/usr/bin:/bin "$launcher" preview build/report.pdf --out build/preview
-          env -u TYPST_FONT_PATHS -u PYTHONPATH PATH=/usr/bin:/bin "$launcher" extract build/report.hwpx --out build/extracted.md
-          unzip -tq build/report.hwpx
+          env -u TYPST_FONT_PATHS -u PYTHONPATH PATH=/usr/bin:/bin "$launcher" batch \
+            "$skill/assets/examples/report.json" "$skill/assets/examples/budget.json" \
+            "$skill/assets/examples/charts.json" --out build --hwpx --strict-pdf
+          for n in 001 002 003; do
+            env -u TYPST_FONT_PATHS -u PYTHONPATH PATH=/usr/bin:/bin "$launcher" preview "build/$n/report.pdf" --out "build/$n/preview"
+            env -u TYPST_FONT_PATHS -u PYTHONPATH PATH=/usr/bin:/bin "$launcher" extract "build/$n/report.hwpx" --out "build/$n/extracted.md"
+            unzip -tq "build/$n/report.hwpx"
+          done
           python3 - <<'PY'
           import json
           from pathlib import Path
 
-          output = Path("build")
-          qa = json.loads((output / "qa.json").read_text(encoding="utf-8"))
-          assert qa["pdf_text_check"] == qa["pdf_quality"]["status"] == "PASS", qa
-          assert qa["hwpx_upstream_gate"]["exit_code"] == 0, qa
-          assert "한국어 조판 검증" in (output / "extracted.md").read_text(encoding="utf-8")
-          assert list((output / "preview").glob("page-*.png"))
+          for n, raw_exit, expected in [("001", 0, "한국어 조판 검증"), ("002", 1, "250,000"), ("003", 0, "-320,000")]:
+              output = Path("build") / n
+              qa = json.loads((output / "qa.json").read_text(encoding="utf-8"))
+              assert qa["pdf_text_check"] == qa["pdf_quality"]["status"] == "PASS", qa
+              assert qa["hwpx_upstream_gate"]["exit_code"] == raw_exit, qa
+              assert len(qa.get("hwpx_question_exceptions", [])) == (2 if raw_exit else 0), qa
+              assert expected in (output / "extracted.md").read_text(encoding="utf-8").replace("−", "-")
+              assert list((output / "preview").glob("page-*.png"))
           PY
           mv build "$result/documents"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -176,6 +240,68 @@ jobs:
         with:
           name: kordoc-typst-${{ matrix.runner }}
           path: |
-            verification/kordoc-typst-v1.0.2.zip
             verification/install.log
+            verification/tests.log
             verification/documents
+
+  verified-release:
+    needs: [package, documents, macos-install, windows-install]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: kordoc-typst-package-under-test
+          path: release-package
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: kordoc-typst-verified-release
+          path: release-package/
+          if-no-files-found: error
+
+  windows-install:
+    needs: package
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: kordoc-typst-package-under-test
+          path: release-package
+      - name: Install and build from an unrelated Windows project
+        shell: powershell
+        env:
+          ARCHIVE: ${{ needs.package.outputs.archive }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Expand-Archive -LiteralPath "release-package\$env:ARCHIVE" -DestinationPath package
+          $installer = Join-Path $PWD 'package\kordoc-typst\scripts\install-windows.ps1'
+          if (!(Test-Path -LiteralPath $installer)) {
+              Write-Output 'This historical release predates the Windows installer.'
+              exit 0
+          }
+          $userRoot = Join-Path $env:RUNNER_TEMP 'KORDOC test user'
+          powershell.exe -NoProfile -ExecutionPolicy Bypass -File $installer -UserRoot $userRoot
+          if ($LASTEXITCODE -ne 0) { throw 'Installer failed.' }
+          $skill = Join-Path $userRoot '.agents\skills\kordoc-typst'
+          $launcher = Join-Path $skill 'scripts\run-local.ps1'
+          $project = New-Item -ItemType Directory -Path (Join-Path $env:GITHUB_WORKSPACE 'windows-proof')
+          Copy-Item -LiteralPath (Join-Path $skill 'assets\examples\report.json') -Destination $project.FullName
+          Set-Location -LiteralPath $project.FullName
+          $env:Path = "$env:SystemRoot\System32;$env:SystemRoot"
+          Remove-Item Env:TYPST_FONT_PATHS -ErrorAction SilentlyContinue
+          powershell.exe -NoProfile -ExecutionPolicy Bypass -File $launcher doctor | Set-Content doctor.json
+          if ($LASTEXITCODE -ne 0) { throw 'Doctor failed.' }
+          powershell.exe -NoProfile -ExecutionPolicy Bypass -File $launcher build report.json --out build --strict-pdf --hwpx
+          if ($LASTEXITCODE -ne 0) { throw 'Build failed.' }
+          $doctor = Get-Content doctor.json -Raw | ConvertFrom-Json
+          $qa = Get-Content build/qa.json -Raw | ConvertFrom-Json
+          if (!$doctor.pdftotext -or $qa.pdf_text_check -ne 'PASS' -or
+              $qa.pdf_quality.status -ne 'PASS' -or $qa.hwpx_upstream_gate.exit_code -ne 0 -or
+              !(Test-Path build/report.pdf) -or !(Test-Path build/report.hwpx)) {
+              throw 'Expected PDF, pdftotext and HWPX checks to pass.'
+          }
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: kordoc-typst-windows-installer-proof
+          path: windows-proof

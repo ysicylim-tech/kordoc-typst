@@ -17,7 +17,24 @@ The installer puts the skill in `~/.agents/skills/` and prepares a per-user runt
 
 For an update, run the installer from the newly extracted ZIP with `--replace`. It backs up the previous skill outside the discovery paths before replacement.
 
-### Linux and Windows
+### Windows x64
+
+Extract the release ZIP. In PowerShell, from the directory containing the extracted `kordoc-typst` folder, run:
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\kordoc-typst\scripts\install-windows.ps1
+```
+
+The installer places the skill in the user's `.agents\skills` and configures a private Python, Typst, Korean fonts, Node.js, KORDOC, PyMuPDF and Poppler runtime. It requires internet access during setup. Reopen Codex, then invoke `$kordoc-typst` from any project. To update an existing Windows installation, add `-Replace` to retain a backup.
+
+For a terminal check from a separate project, use:
+
+```powershell
+$launcher = Join-Path $env:USERPROFILE '.agents\skills\kordoc-typst\scripts\run-local.ps1'
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File $launcher doctor
+```
+
+### Manual setup on Linux or Windows
 
 Install Python 3.10 or later, Typst and Noto Sans CJK KR. For HWPX, install Node.js and KORDOC. For strict PDF validation, install PyMuPDF. Install Poppler for `pdftotext` title validation and page previews. Verify the ZIP with the release checksum and extract `kordoc-typst` into a project's `.agents/skills/` or into `~/.agents/skills/` for user-wide discovery. [Codex skill discovery](https://learn.chatgpt.com/docs/build-skills)
 
