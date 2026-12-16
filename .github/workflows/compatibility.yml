@@ -271,9 +271,20 @@ jobs:
         shell: powershell
         env:
           ARCHIVE: ${{ needs.package.outputs.archive }}
+          RELEASE_TAG: ${{ github.event.release.tag_name || inputs.release_tag }}
         run: |
           $ErrorActionPreference = 'Stop'
-          Expand-Archive -LiteralPath "release-package\$env:ARCHIVE" -DestinationPath package
+          $zip = "release-package\$env:ARCHIVE"
+          if ($env:RELEASE_TAG) {
+              $asset = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$env:RELEASE_TAG/$env:ARCHIVE"
+              curl.exe -fsSL --max-time 120 -o published-release.zip $asset
+              if ($LASTEXITCODE -ne 0) { throw 'Windows could not download the published ZIP.' }
+              if ((Get-FileHash published-release.zip).Hash -ne (Get-FileHash -LiteralPath $zip).Hash) {
+                  throw 'Windows download differs from the checksum-verified release asset.'
+              }
+              $zip = 'published-release.zip'
+          }
+          Expand-Archive -LiteralPath $zip -DestinationPath package
           $installer = Join-Path $PWD 'package\kordoc-typst\scripts\install-windows.ps1'
           if (!(Test-Path -LiteralPath $installer)) {
               Write-Output 'This historical release predates the Windows installer.'
