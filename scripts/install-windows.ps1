@@ -6,7 +6,6 @@ $ErrorActionPreference = 'Stop'
 if ([Runtime.InteropServices.RuntimeInformation]::OSArchitecture -ne 'X64') {
     throw 'This installer supports Windows x64.'
 }
-[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 $source = Split-Path -Parent $PSScriptRoot
 $skills = Join-Path $UserRoot '.agents\skills'
 $state = Join-Path $UserRoot '.local\share\kordoc-typst'
@@ -22,7 +21,9 @@ $backup = Join-Path $state "backup.$id"
 $installed = $false
 
 function Download-Checked($Url, $Path, $Sha256) {
-    Invoke-WebRequest -UseBasicParsing -Uri $Url -OutFile $Path
+    Write-Output "Downloading $([IO.Path]::GetFileName(([Uri]$Url).AbsolutePath))"
+    & "$env:SystemRoot\System32\curl.exe" --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --connect-timeout 15 --max-time 120 --output $Path $Url
+    Require-Success 'curl'
     if ((Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash -ne $Sha256) {
         throw "Checksum mismatch for $Url"
     }
