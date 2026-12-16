@@ -287,11 +287,12 @@ jobs:
           $project = New-Item -ItemType Directory -Path (Join-Path $env:GITHUB_WORKSPACE 'windows-proof')
           Copy-Item -LiteralPath (Join-Path $skill 'assets\examples\report.json') -Destination $project.FullName
           Set-Location -LiteralPath $project.FullName
+          $powerShellExe = Join-Path $PSHOME "powershell.exe"
           $env:Path = "$env:SystemRoot\System32;$env:SystemRoot"
           Remove-Item Env:TYPST_FONT_PATHS -ErrorAction SilentlyContinue
-          powershell.exe -NoProfile -ExecutionPolicy Bypass -File $launcher doctor | Set-Content doctor.json
+          & $powerShellExe -NoProfile -ExecutionPolicy Bypass -File $launcher doctor | Set-Content doctor.json
           if ($LASTEXITCODE -ne 0) { throw 'Doctor failed.' }
-          powershell.exe -NoProfile -ExecutionPolicy Bypass -File $launcher build report.json --out build --strict-pdf --hwpx
+          & $powerShellExe -NoProfile -ExecutionPolicy Bypass -File $launcher build report.json --out build --strict-pdf --hwpx
           if ($LASTEXITCODE -ne 0) { throw 'Build failed.' }
           $doctor = Get-Content doctor.json -Raw | ConvertFrom-Json
           $qa = Get-Content build/qa.json -Raw | ConvertFrom-Json
