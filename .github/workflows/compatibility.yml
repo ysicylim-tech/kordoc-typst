@@ -279,7 +279,7 @@ jobs:
               Write-Output 'This historical release predates the Windows installer.'
               exit 0
           }
-          $userRoot = Join-Path $env:RUNNER_TEMP 'KORDOC test user'
+          $userRoot = $env:USERPROFILE
           powershell.exe -NoProfile -ExecutionPolicy Bypass -File $installer -UserRoot $userRoot
           if ($LASTEXITCODE -ne 0) { throw 'Installer failed.' }
           $skill = Join-Path $userRoot '.agents\skills\kordoc-typst'
@@ -301,6 +301,69 @@ jobs:
               !(Test-Path build/report.pdf) -or !(Test-Path build/report.hwpx)) {
               throw 'Expected PDF, pdftotext and HWPX checks to pass.'
           }
+
+      - name: Check installed skill discovery in the Windows Codex app server
+        if: github.event_name == 'release' || inputs.release_tag != ''
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $codex = Join-Path $env:RUNNER_TEMP 'codex-app-server.exe'
+          curl.exe -fsSL --max-time 120 -o $codex https://github.com/openai/codex/releases/download/rust-v0.177.4/codex-x86_64-pc-windows-msvc.exe
+          if ($LASTEXITCODE -ne 0 -or (Get-FileHash -LiteralPath $codex).Hash -ne 'a7e945068d6eee4c2f6ffbaf0e7532fb1f2fbee787f87c967c0303d81a19b03b') {
+              throw 'Codex CLI download or checksum failed.'
+          }
+          $skill = Join-Path $env:USERPROFILE '.agents\skills\kordoc-typst'
+          $runtime = (Get-Content -LiteralPath "$skill\scripts\runtime-windows.txt" -Raw).Trim()
+          $project = Join-Path $env:GITHUB_WORKSPACE 'windows-proof'
+          Set-Location -LiteralPath $project
+          @'
+          import json
+          from pathlib import Path
+          import subprocess
+          import sys
+          from threading import Timer
+
+          process = subprocess.Popen(
+              [sys.argv[1], "app-server", "--stdio"],
+              stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, encoding="utf-8",
+          )
+          timer = Timer(45, process.kill)
+          timer.start()
+
+          def send(message):
+              process.stdin.write(json.dumps(message) + "\n")
+              process.stdin.flush()
+
+          def receive(request_id):
+              for line in process.stdout:
+                  message = json.loads(line)
+                  if message.get("id") == request_id:
+                      if "error" in message:
+                          raise RuntimeError(message["error"])
+                      return message["result"]
+              raise RuntimeError("Codex app server ended before replying")
+
+          try:
+              send({"id": 1, "method": "initialize", "params": {
+                  "clientInfo": {"name": "kordoc-release-check", "version": "1"}
+              }})
+              receive(1)
+              send({"method": "initialized"})
+              send({"id": 2, "method": "skills/list", "params": {
+                  "cwds": [str(Path.cwd())], "forceReload": True
+              }})
+              result = receive(2)
+              match, = [skill for entry in result["data"] for skill in entry["skills"]
+                        if skill["name"] == "kordoc-typst" and skill["enabled"]]
+              assert Path(match["path"]).resolve() == (Path(sys.argv[2]) / "SKILL.md").resolve()
+              Path("codex-skill.json").write_text(json.dumps(match, ensure_ascii=False), encoding="utf-8")
+              print("Codex discovered the enabled user-scoped skill from the separate project.")
+          finally:
+              timer.cancel()
+              process.terminate()
+              process.wait(timeout=10)
+          '@ | & "$runtime\python\python.exe" - $codex $skill
+          if ($LASTEXITCODE -ne 0) { throw 'Codex skill discovery failed.' }
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:

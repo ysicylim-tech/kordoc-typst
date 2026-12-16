@@ -1,3 +1,9 @@
+# v1.0.3
+
+- Added a Windows x64 installer and user-scoped Codex launcher with private Python, Typst, Korean fonts, Node.js, KORDOC, PyMuPDF and Poppler.
+- Added Windows tests from an installed ZIP with a clean PATH, including PDF and HWPX generation and the pdftotext check.
+- Unified the release ZIP across the platform verification jobs and added a published-asset verification path.
+
 # v1.0.2
 
 - Corrected strict PDF validation when the table detector includes a following question below a chart’s source footer.
